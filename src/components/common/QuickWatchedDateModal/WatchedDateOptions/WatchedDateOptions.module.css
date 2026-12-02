@@ -1,0 +1,93 @@
+.wrapper {
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: nowrap;
+}
+
+.optionsColumn {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 150px;
+}
+
+.optionBtn {
+    padding: 0.5rem 0.9rem;
+    border-radius: var(--border-radius);
+    border: 1px solid var(--modal-border);
+    background: var(--modal-hover);
+    color: var(--modal-text);
+    font-size: 0.875rem;
+    line-height: 1.2;
+    cursor: pointer;
+    text-align: left;
+    white-space: nowrap;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.optionBtn:hover {
+    border-color: var(--list-active-accent);
+}
+
+.optionBtn.active {
+    background: var(--list-active-bg);
+    border-color: var(--list-active-accent);
+    color: var(--list-active-accent);
+}
+
+/* Collapsed by default; opens sideways once "Other date" is selected. */
+.calendarPanel {
+    max-width: 0;
+    opacity: 0;
+    margin-left: 0;
+    overflow: hidden;
+    transition: max-width 0.25s ease, opacity 0.2s ease, margin-left 0.25s ease;
+}
+
+.calendarPanel.calendarOpen {
+    max-width: 280px;
+    opacity: 1;
+    margin-left: 1rem;
+}
+
+.compact .optionBtn {
+    font-size: 0.8125rem;
+    padding: 0.45rem 0.8rem;
+}
+
+/* --- Row layout (ReviewModal): horizontal pills, calendar opens as a dropdown --- */
+
+.rowWrapper {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.otherWrapper {
+    position: relative;
+}
+
+.calendarDropdown {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    left: 0;
+    z-index: 20;
+    padding: 0.25rem;
+    background: var(--modal-bg);
+    backdrop-filter: var(--blur-strength);
+    border: 1px solid var(--modal-border);
+    border-radius: var(--border-radius);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+
+@media (max-width: 480px) {
+    .wrapper {
+        flex-direction: column;
+    }
+
+    .calendarPanel.calendarOpen {
+        margin-left: 0;
+        margin-top: 0.75rem;
+    }
+}

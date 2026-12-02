@@ -12,10 +12,16 @@ import ReviewModal from '@/components/common/ReviewModal/ReviewModal';
 import AppHeader from '@/components/common/AppHeader/AppHeader';
 import styles from './ServiePage.module.css';
 import type { ReviewData } from "@/types/servie";
+import QuickWatchedDateModal from '@/components/common/QuickWatchedDateModal/QuickWatchedDateModal';
+import { useWatchedDateGate } from '@/hooks/useWatchedDateGate';
+import type { WatchedDateSelection } from '@/components/common/QuickWatchedDateModal/WatchedDate';
+import { defaultWatchedSelection, resolveWatchedAtTimestamp, selectionFromWatchedAt } from '@/components/common/QuickWatchedDateModal/WatchedDate';
 import ServiePageSkeleton from '@/components/common/Skeleton/ServiePageSkeleton';
 import { userInteractionStore } from '@/store/UserInteractionStore';
 import { saveServieReview } from '@/api/servieApi';
 import { getAxiosErrorMessage } from '@/api/axiosError';
+import { passesGate, useSeasonRatings } from '@/components/common/RatingsHeatMapModal/useRatings';
+import RatingsHeatmapModal from '@/components/common/RatingsHeatMapModal/RatingsHeatMapModal';
 
 interface GenreDtoServiePage {
     id: number;
@@ -79,6 +85,7 @@ interface ServieDto {
     lastAirDate?: string;
     episodesWatched: number;
     completed: boolean;
+    watchedAt: string | null;
     liked: boolean;
     rated: number | null;
     review: string | null;
@@ -105,6 +112,8 @@ const ServiePage = () => {
         title,
         posterPath,
     } = location.state || {};
+    // Movie rules (any interaction implies watched) differ from Series rules; gate on this.
+    const isMovie = childType === 'movie';
 
     const [resolvedTitle, setResolvedTitle] = useState<string | null>(title ?? null);
     const [resolvedPosterPath, setResolvedPosterPath] = useState<string | null>(posterPath ?? null);
@@ -174,6 +183,11 @@ const ServiePage = () => {
     const [servieRuntime, setServieRuntime] = useState<number>(0);
     const totalEpisodes = data?.totalEpisodes || 1;
     const [isReviewModalOpen, setIsReviewModalOpen] = useState<boolean>(false);
+    const watchedDateGate = useWatchedDateGate();
+
+    const [isHeatmapOpen, setIsHeatmapOpen] = useState(false);
+    const { data: seasonRatings } = useSeasonRatings(tmdbId, childType === 'tv');
+    const showHeatmap = !!seasonRatings && passesGate(seasonRatings);
 
     useEffect(() => {
         const fetchData = async () => {
@@ -312,39 +326,68 @@ const ServiePage = () => {
 
         const servieWatchStateCurrent = servieWatchState;
         const servieWatchStateNew = !servieWatchStateCurrent;
-
-        setServieWatchState(servieWatchStateNew);
+        const watchedAtCurrent = data?.watchedAt ?? null;
 
         const servieWatchRuntimeCurrent = servieWatchRuntime;
-        setServieWatchRuntime(servieWatchStateNew ? servieRuntime : 0);
-
         const EpWatchCountCurrent = totalEpWatched;
-        setTotalEpWatched(servieWatchStateNew ? totalEpisodes : 0);
 
-        try {
-            const response = await axiosInstance.put(`servies/${childType}/${tmdbId}/watch`,
-                null,
-                {
-                    params: {
-                        newServieWatchState: servieWatchStateNew,
-                    },
+        const commitWatch = async (selection?: WatchedDateSelection) => {
+            setServieWatchState(servieWatchStateNew);
+            setServieWatchRuntime(servieWatchStateNew ? servieRuntime : 0);
+            setTotalEpWatched(servieWatchStateNew ? totalEpisodes : 0);
+
+            // Resolved once (full timestamp, like like/rating/review) so state, request and store agree.
+            const selectedWatchedAt = selection ? resolveWatchedAtTimestamp(selection) : undefined;
+            const nextWatchedAt = servieWatchStateNew
+                ? (selectedWatchedAt !== undefined ? selectedWatchedAt : watchedAtCurrent)
+                : null;
+            setData(current => current ? { ...current, watchedAt: nextWatchedAt } : current);
+
+            try {
+                const response = await axiosInstance.put(`servies/${childType}/${tmdbId}/watch`,
+                    null,
+                    {
+                        params: {
+                            newServieWatchState: servieWatchStateNew,
+                            // TODO(backend): /watch needs to accept watchedAt so a fresh
+                            // watch establishes the date in one call.
+                            ...(selectedWatchedAt !== undefined ? { watchedAt: selectedWatchedAt ?? '' } : {}),
+                        },
+                    }
+                );
+
+                if (response.status === 200) {
+                    update(childType, tmdbId, { completed: servieWatchStateNew, watchedAt: nextWatchedAt });
+                    setAlert({ type: "success", message: `Updated watch status of ${childType} ${tmdbId} successfully !!` });
                 }
-            );
 
-            if (response.status === 200) {
-                update(childType, tmdbId, { completed: servieWatchStateNew });
-                setAlert({ type: "success", message: `Updated watch status of ${childType} ${tmdbId} successfully !!` });
+            } catch (error) {
+
+                setServieWatchState(servieWatchStateCurrent);
+                setServieWatchRuntime(servieWatchRuntimeCurrent);
+                setTotalEpWatched(EpWatchCountCurrent);
+                setData(current => current ? { ...current, watchedAt: watchedAtCurrent } : current);
+
+                console.error('Failed to update watch status', error);
+                setAlert({ type: "danger", message: "Failed to update watch status !!" });
             }
+        };
 
-        } catch (error) {
-
-            setServieWatchState(servieWatchStateCurrent);
-            setServieWatchRuntime(servieWatchRuntimeCurrent);
-            setTotalEpWatched(EpWatchCountCurrent);
-
-            console.error('Failed to update watch status', error);
-            setAlert({ type: "danger", message: "Failed to update watch status !!" });
+        // Turning watch ON is one of the actions that establishes watched for Movie/Episode.
+        // If we don't already know a date, ask — same 4 options as everywhere else.
+        if (servieWatchStateNew && !watchedAtCurrent) {
+            // Optimistic: reflect the toggle immediately, then confirm/rollback with the popup.
+            setServieWatchState(true);
+            watchedDateGate.requestDate({
+                initialSelection: defaultWatchedSelection(),
+                apply: (selection) => commitWatch(selection),
+                revert: () => setServieWatchState(servieWatchStateCurrent),
+            });
+            return;
         }
+
+        // Turning it off, or turning it on when a date is already known: commit right away.
+        await commitWatch();
     };
 
     const handleEpWatchCountChange = (data: { totalWatchedEp: number; totalWatchedRuntime: number }) => {
@@ -370,34 +413,84 @@ const ServiePage = () => {
         return parts.length > 0 ? parts.join(' ') : '0min';
     }
 
-    const handleRatingChange = async (newRating: number | null) => {
-        const previousRating = data?.rated ?? null;
-        setData(current =>
-            current
-                ? {
-                    ...current,
-                    rated: newRating,
-                }
-                : current
-        );
+    // ── Like / rating pipeline ────────────────────────────────────────────────
+    // 1. Optimistically apply the interaction and (movie only) mark it watched, before any popup.
+    // 2. If it wasn't watched yet, ask for the date. Cancel/dismiss rolls everything back.
+    // 3. Send interaction + watchedAt in ONE request (watchedAt omitted = leave date alone,
+    //    null = unknown date, string = timestamp).
+    // 4. Only on success, mirror the same values into userInteractionStore.
+    // establishesWatched = false => save-only (series rule; also unlike / clearing a rating).
+    const saveInteraction = async (
+        fields: { liked?: boolean; rated?: number | null },
+        body: { liked?: boolean; rating?: number | null },
+        establishesWatched: boolean,
+        failMessage: string,
+        successMessage?: string,
+    ) => {
+        const prev = {
+            liked: data?.liked ?? false,
+            rated: data?.rated ?? null,
+            watchedAt: data?.watchedAt ?? null,
+            watched: servieWatchState,
+        };
+        const needsDate = establishesWatched && !prev.watched;
 
-        try {
-            await axiosInstance.patch(`/servies/${childType}/${tmdbId}/review`,
-                { rating: newRating }
-            );
-            update(childType, tmdbId, { rated: newRating });
-        } catch {
-            setData(current =>
-                current
-                    ? {
-                        ...current,
-                        rated: previousRating,
-                    }
-                    : current
-            );
-            setAlert({ type: "danger", message: "Failed to update watch status !!" });
+        const rollback = () => {
+            setData(current => current ? {
+                ...current,
+                ...('liked' in fields ? { liked: prev.liked } : {}),
+                ...('rated' in fields ? { rated: prev.rated } : {}),
+                watchedAt: prev.watchedAt,
+            } : current);
+            setServieWatchState(prev.watched);
+        };
+
+        // Optimistic: the interaction and the watched flag flip on tap.
+        setData(current => current ? { ...current, ...fields } : current);
+        if (needsDate) setServieWatchState(true);
+
+        const commit = async (selection?: WatchedDateSelection) => {
+            // Resolved once so state, request body and store hold the same instant.
+            const watchedAt = selection ? resolveWatchedAtTimestamp(selection) : undefined;
+            if (watchedAt !== undefined)
+                setData(current => current ? { ...current, watchedAt } : current);
+
+            try {
+                await axiosInstance.patch(`/servies/${childType}/${tmdbId}/review`, {
+                    ...body,
+                    ...(watchedAt !== undefined ? { watchedAt } : {}),
+                });
+                update(childType, tmdbId, {
+                    ...fields,
+                    ...(watchedAt !== undefined ? { completed: true, watchedAt } : {}),
+                });
+                if (successMessage)
+                    setAlert({ type: "success", message: successMessage });
+            } catch {
+                rollback();
+                setAlert({ type: "danger", message: failMessage });
+            }
+        };
+
+        if (needsDate) {
+            watchedDateGate.requestDate({
+                initialSelection: defaultWatchedSelection(),
+                apply: commit,
+                revert: rollback,
+            });
+            return;
         }
+
+        await commit();
     };
+
+    const handleRatingChange = (newRating: number | null) =>
+        saveInteraction(
+            { rated: newRating },
+            { rating: newRating },
+            isMovie && newRating !== null,
+            "Failed to update rating !!",
+        );
 
     const handleSaveReview = async (reviewData: ReviewData) => {
         try {
@@ -408,15 +501,24 @@ const ServiePage = () => {
                         ...prev,
                         liked: reviewData.liked,
                         rated: reviewData.rating,
-                        review: reviewData.review
+                        review: reviewData.review,
+                        ...(isMovie && reviewData.watchedAt !== undefined ? { watchedAt: reviewData.watchedAt } : {}),
                     }
                     : prev
             );
+            // Saving a review/like/rating on a Movie/Episode always confirms watched,
+            // whether it just established the date or preserved an existing one.
+            // Series: review is saved only and never marks it completed.
+            if (isMovie)
+                setServieWatchState(true);
+
             setAlert({ type: "success", message: "Saved successfully!" });
             update(childType, tmdbId, {
                 liked: reviewData.liked,
                 rated: reviewData.rating,
-                review: reviewData.review
+                review: reviewData.review,
+                ...(isMovie ? { completed: true } : {}),
+                ...(isMovie && reviewData.watchedAt !== undefined ? { watchedAt: reviewData.watchedAt } : {}),
             });
         }
         catch (error) {
@@ -425,40 +527,58 @@ const ServiePage = () => {
         }
     };
 
-    const handleLikeClick = async () => {
-        const previousLiked = data?.liked;
-        const nextLiked = !previousLiked;
-
-        // Optimistic UI update
-        setData(current =>
-            current
-                ? {
-                    ...current,
-                    liked: nextLiked,
-                }
-                : current
+    const handleLikeClick = () => {
+        const nextLiked = !(data?.liked ?? false);
+        return saveInteraction(
+            { liked: nextLiked },
+            { liked: nextLiked },
+            isMovie && nextLiked,
+            "Failed to update like status.",
+            "Updated like status",
         );
+    };
 
-        try {
-            const res = await axiosInstance.patch(`/servies/${childType}/${tmdbId}/review`,
-                { liked: nextLiked }
-            );
-            if (res.status === 200) {
-                setAlert({ type: "success", message: `Updated like status` });
-                update(childType, tmdbId, { liked: nextLiked });
-            }
-        } catch {
-            // Roll back
-            setData(current =>
-                current
-                    ? {
-                        ...current,
-                        liked: previousLiked!,
-                    }
-                    : current
-            );
-            setAlert({ type: "danger", message: "Failed to update like status." });
-        }
+    const handleEditWatchedDate = () => {
+        if (!isMovie) return; // Series/Season date rules (propagation) come later
+        const isWatchedCurrent = servieWatchState;
+        const watchedAtCurrent = data?.watchedAt ?? null;
+        const servieWatchRuntimeCurrent = servieWatchRuntime;
+        const EpWatchCountCurrent = totalEpWatched;
+
+        watchedDateGate.requestDate({
+            heading: isWatchedCurrent ? "Edit watched date" : "When did you watch this?",
+            initialSelection: selectionFromWatchedAt(isWatchedCurrent, watchedAtCurrent),
+            apply: async (selection) => {
+                // Optimistic: this control also establishes watched when used on an
+                // unwatched entity, same as like/rating/toggle.
+                const watchedAtTimestamp = resolveWatchedAtTimestamp(selection);
+                setServieWatchState(true);
+                setData(current => current ? { ...current, watchedAt: watchedAtTimestamp } : current);
+                if (!isWatchedCurrent) {
+                    setServieWatchRuntime(servieRuntime);
+                    setTotalEpWatched(totalEpisodes);
+                }
+
+                try {
+                    // TODO(backend): expects /watch to accept watchedAt directly for an
+                    // already-watched entity too (not just newServieWatchState).
+                    await axiosInstance.put(`servies/${childType}/${tmdbId}/watch`, null, {
+                        params: {
+                            newServieWatchState: true,
+                            watchedAt: watchedAtTimestamp ?? '',
+                        },
+                    });
+                    update(childType, tmdbId, { completed: true, watchedAt: watchedAtTimestamp });
+                    setAlert({ type: "success", message: "Updated watched date." });
+                } catch {
+                    setServieWatchState(isWatchedCurrent);
+                    setServieWatchRuntime(servieWatchRuntimeCurrent);
+                    setTotalEpWatched(EpWatchCountCurrent);
+                    setData(current => current ? { ...current, watchedAt: watchedAtCurrent } : current);
+                    setAlert({ type: "danger", message: "Failed to update watched date." });
+                }
+            },
+        });
     };
 
     const formatTitle = (title?: string): React.ReactNode => {
@@ -638,6 +758,29 @@ const ServiePage = () => {
                                             >
                                                 <i className="bi bi-pencil-square"></i> Add Review
                                             </button>
+
+                                            {showHeatmap && (
+                                                <button onClick={() => setIsHeatmapOpen(true)} className="btnTranslucent">
+                                                    <i className="bi bi-grid-3x3-gap-fill" /> Ratings Heat Map
+                                                </button>
+                                            )}
+
+                                            {/* Movie only for now. Setting a date on an unwatched movie
+                                                marks it watched too, same as like/rating/toggle. */}
+                                            {isMovie && (
+                                                <button
+                                                    onClick={handleEditWatchedDate}
+                                                    className="btnTranslucent"
+                                                    title={servieWatchState ? "Edit watched date" : "Set watched date"}
+                                                >
+                                                    <i className="bi bi-calendar3" />{' '}
+                                                    {servieWatchState
+                                                        ? (data?.watchedAt
+                                                            ? format(new Date(data.watchedAt), 'dd MMM yyyy')
+                                                            : "Unknown date")
+                                                        : "Add Watched Date"}
+                                                </button>
+                                            )}
 
                                             {(data?.trailerSite === "YouTube" || data?.trailerSite === "Vimeo") && (
                                                 <VideoPopup
@@ -931,12 +1074,34 @@ const ServiePage = () => {
                         : (data?.firstAirDate ? new Date(data.firstAirDate).getFullYear().toString() : '')
                 }
                 posterPath={`https://image.tmdb.org/t/p/w500${resolvedPosterPath || ''}`}
+                releaseDate={childType === 'movie' ? (data?.releaseDate ?? null) : (data?.firstAirDate ?? null)}
+                isWatched={servieWatchState}
+                watchedAt={data?.watchedAt ?? null}
                 initialData={{
                     liked: data?.liked ?? false,
                     rating: data?.rated ?? null,
                     review: data?.review ?? null
                 }}
                 onSave={handleSaveReview}
+            />
+
+            <RatingsHeatmapModal
+                isOpen={isHeatmapOpen}
+                onClose={() => setIsHeatmapOpen(false)}
+                tmdbId={tmdbId}
+                title={data?.title || ''}
+            />
+
+            {/* Quick watched-date popup, shared by the like/rating/watch-toggle gate
+                and the "edit watched date" control */}
+            <QuickWatchedDateModal
+                isOpen={watchedDateGate.isOpen}
+                heading={watchedDateGate.heading}
+                initialSelection={watchedDateGate.initialSelection}
+                title={data?.title || ''}
+                releaseDate={childType === 'movie' ? (data?.releaseDate ?? null) : (data?.firstAirDate ?? null)}
+                onConfirm={watchedDateGate.confirm}
+                onCancel={watchedDateGate.cancel}
             />
         </>
     );

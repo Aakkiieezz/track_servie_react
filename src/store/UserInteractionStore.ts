@@ -8,6 +8,7 @@ import { fetchUserInteractions } from "@/lib/api";
 
 export interface UserInteraction {
 	completed: boolean;
+	watchedAt: string | null;
 	liked: boolean;
 	rated: number | null;
 	review: string | null;
@@ -57,6 +58,7 @@ export const userInteractionStore = create<InteractionsStore>((set, get) => ({
 			for (const item of data) {
 				map[makeKey(item.childtype, item.tmdbId)] = {
 					completed: item.completed,
+					watchedAt: item.watchedAt,
 					liked: item.liked,
 					rated: item.rated,
 					review: item.review,
@@ -80,7 +82,7 @@ export const userInteractionStore = create<InteractionsStore>((set, get) => ({
 				...state.interactions,
 				[key]: {
 					...(state.interactions[key] ?? {
-						completed: null, liked: null, rated: null, review:null, episodesWatched: null,
+						completed: false, watchedAt: null, liked: false, rated: null, review: null, episodesWatched: null,
 					}),
 					...patch,
 				},

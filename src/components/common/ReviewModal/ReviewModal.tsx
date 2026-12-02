@@ -1,7 +1,11 @@
 import React, { useState, useEffect } from 'react';
+import { format } from 'date-fns';
 import type { ReviewData } from "@/types/servie";
 import HalfStarRating from '@/components/common/HalfStarRating';
 import FormattingTextarea from '@/components/common/ReviewModal/FormattingTextarea';
+import WatchedDateOptions from '@/components/common/QuickWatchedDateModal/WatchedDateOptions/WatchedDateOptions';
+import type { WatchedDateSelection } from '@/components/common/QuickWatchedDateModal/WatchedDate';
+import { resolveWatchedAtTimestamp, selectionFromWatchedAt } from '@/components/common/QuickWatchedDateModal/WatchedDate';
 import styles from './ReviewModal.module.css';
 
 interface ReviewModalProps {
@@ -11,7 +15,13 @@ interface ReviewModalProps {
     title: string;
     year?: string;
     posterPath: string;
-    initialData?: Partial<ReviewData>;
+    /** ISO release date, used for the "Release date" option. */
+    releaseDate?: string | null;
+    /** Whether this Movie/Episode is already watched. Drives ask-vs-display below. */
+    isWatched: boolean;
+    /** Existing watched date, if any (null is valid — "watched, unknown date"). */
+    watchedAt: string | null;
+    initialData?: Partial<Pick<ReviewData, 'liked' | 'rating' | 'review' | 'tags'>>;
 }
 
 const ReviewModal: React.FC<ReviewModalProps> = ({
@@ -21,10 +31,16 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
     title,
     year,
     posterPath,
+    releaseDate,
+    isWatched,
+    watchedAt,
     initialData
 }) => {
-    const [watchedDate, setWatchedDate] = useState<string>(initialData?.watchedDate ?? new Date().toISOString().split('T')[0]);
-    const [watchedBefore, setWatchedBefore] = useState<boolean>(initialData?.watchedBefore ?? false);
+    const [selection, setSelection] = useState<WatchedDateSelection>(
+        selectionFromWatchedAt(isWatched, watchedAt)
+    );
+    // Only relevant when isWatched: lets the user pull up the same options to correct the date
+    const [editingDate, setEditingDate] = useState<boolean>(false);
     const [liked, setLiked] = useState<boolean>(initialData?.liked ?? false);
     const [review, setReview] = useState<string | null>(initialData?.review ?? null);
     const [tags, setTags] = useState<string[]>(initialData?.tags || []);
@@ -34,8 +50,8 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
     const [saveError, setSaveError] = useState<string | null>(null);
 
     const resetForm = (data?: Partial<ReviewData>) => {
-        setWatchedDate(data?.watchedDate ?? new Date().toISOString().split('T')[0]);
-        setWatchedBefore(data?.watchedBefore ?? false);
+        setSelection(selectionFromWatchedAt(isWatched, watchedAt));
+        setEditingDate(false);
         setLiked(data?.liked ?? false);
         setReview(data?.review ?? null);
         setRating(data?.rating ?? null);
@@ -47,7 +63,8 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
     useEffect(() => {
         if (isOpen)
             resetForm(initialData);
-    }, [isOpen, initialData]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isOpen, initialData, isWatched, watchedAt]);
 
     if (!isOpen) return null;
 
@@ -75,13 +92,17 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
         // A cleared (or whitespace-only) review is "no review": save null, not an empty string
         const cleanReview = review?.trim() ? review.trim() : null;
 
+        // watchedAt is only included when this save is what establishes/edits the watched
+        // date: a brand-new Movie/Episode, or the user explicitly opened "Edit" on an
+        // already-watched one. Otherwise the existing date is left untouched.
+        const touchesWatchedDate = !isWatched || editingDate;
+
         const reviewData: ReviewData = {
-            watchedDate,
-            watchedBefore,
             review: cleanReview,
             tags,
             rating,
-            liked
+            liked,
+            watchedAt: touchesWatchedDate ? resolveWatchedAtTimestamp(selection) : watchedAt,
         };
 
         setSaving(true);
@@ -141,35 +162,38 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
                                 <p className={styles.movieYear}>{year}</p>
                             </div>
 
-                            {/* Watched On Checkboxes */}
+                            {/* Watched date: ask if not yet watched, otherwise show (with an edit escape hatch) */}
                             <div className={styles.checkboxGroup}>
-                                <label className={styles.checkboxLabel}>
-                                    <input
-                                        type="checkbox"
-                                        checked={!watchedBefore}
-                                        onChange={(e) => {
-                                            if (e.target.checked) setWatchedBefore(false);
-                                        }}
-                                        className={styles.checkbox}
+                                {!isWatched ? (
+                                    <WatchedDateOptions
+                                        value={selection}
+                                        onChange={setSelection}
+                                        releaseDate={releaseDate}
+                                        layout="row"
                                     />
-                                    Watched on{' '}
-                                    <input
-                                        type="date"
-                                        value={watchedDate}
-                                        onChange={(e) => setWatchedDate(e.target.value)}
-                                        className={styles.dateInput}
+                                ) : !editingDate ? (
+                                    <div className={styles.watchedDateDisplay}>
+                                        <span>
+                                            {watchedAt
+                                                ? `Watched on ${format(new Date(watchedAt), 'dd MMM yyyy')}`
+                                                : "I don't know the date"}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            className={styles.editDateLink}
+                                            onClick={() => setEditingDate(true)}
+                                        >
+                                            Edit
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <WatchedDateOptions
+                                        value={selection}
+                                        onChange={setSelection}
+                                        releaseDate={releaseDate}
+                                        layout="row"
                                     />
-                                </label>
-
-                                <label className={styles.checkboxLabel}>
-                                    <input
-                                        type="checkbox"
-                                        checked={watchedBefore}
-                                        onChange={(e) => setWatchedBefore(e.target.checked)}
-                                        className={styles.checkbox}
-                                    />
-                                    I've watched this before
-                                </label>
+                                )}
                             </div>
 
                             {/* Review Textarea */}

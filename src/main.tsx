@@ -29,6 +29,8 @@ import SettingsPage from "./pages/SettingsPage.tsx";
 import "@fontsource/quicksand/700.css";
 import "@/styles/skeleton.css";
 import DiscoverySearchPage from "./pages/DiscoverySearchPage.tsx";
+import EpisodeMappingPreviewPage from "./pages/admin/ImdbTmdbEpisodeMapping/EpisodeMappingPreviewPage.tsx";
+import EpisodeMappingDashboardPage from "./pages/admin/ImdbTmdbEpisodeMapping/EpisodeMappingDashboardPage.tsx";
 
 const processToken = () => {
     const params = new URLSearchParams(window.location.search);
@@ -52,7 +54,7 @@ const PrivateRoute = ({ element }: { element: JSX.Element }) => {
     return isAuthenticated() ? element : <Navigate to="/login" />;
 };
 
-const router = createBrowserRouter([
+export const router = createBrowserRouter([
 
     { path: "/login", element: <AuthPage /> },
     { path: "/forgot-password", element: <ForgotPasswordPage /> },
@@ -132,7 +134,17 @@ const router = createBrowserRouter([
     {
         path: "/upcoming/movies",
         element: <DiscoverPage />
-    }
+    },
+    {
+        path: "/admin/episode-mapping-preview",
+        element: <PrivateRoute element={<EpisodeMappingPreviewPage />} />,
+        errorElement: <NotFoundPage />
+    },
+    {
+        path: "/admin/episode-mapping-dashboard",
+        element: <PrivateRoute element={<EpisodeMappingDashboardPage />} />,
+        errorElement: <NotFoundPage />
+    },
 ]);
 
 const RouterWithGlobalAlert: React.FC = () => {

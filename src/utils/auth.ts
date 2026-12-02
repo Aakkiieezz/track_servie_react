@@ -1,4 +1,3 @@
-import { NavigateFunction } from "react-router-dom";
 import { jwtDecode } from "jwt-decode";
 
 interface JwtPayload {
@@ -16,7 +15,7 @@ export const isAuthenticated = (): boolean => {
     }
 };
 
-export const handleLogout = (navigate: NavigateFunction) => {
+export const handleLogout = (navigate: (path: string) => void) => {
     localStorage.removeItem("token");
     localStorage.removeItem("username");
     localStorage.removeItem("profileImgUrl");

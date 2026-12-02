@@ -107,7 +107,11 @@
   justify-content: center;
   gap: 8px;
   padding: 12px 24px;
-  background: linear-gradient(135deg, rgba(63, 113, 174, 0.8), rgba(82, 164, 216, 0.8));
+  background: linear-gradient(
+    135deg,
+    rgba(63, 113, 174, 0.8),
+    rgba(82, 164, 216, 0.8)
+  );
   color: #fff;
   border: 1px solid rgba(63, 113, 174, 0.5);
   border-radius: 8px;
@@ -123,7 +127,11 @@
 }
 
 .actionButton:hover:not(:disabled) {
-  background: linear-gradient(135deg, rgba(63, 113, 174, 0.95), rgba(82, 164, 216, 0.95));
+  background: linear-gradient(
+    135deg,
+    rgba(63, 113, 174, 0.95),
+    rgba(82, 164, 216, 0.95)
+  );
   transform: translateY(-2px);
   box-shadow: 0 8px 16px rgba(63, 113, 174, 0.3);
 }
@@ -195,11 +203,121 @@
   line-height: 1.5;
 }
 
+/* import */
+.secondaryButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 20px;
+  background: transparent;
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.secondaryButton:hover:not(:disabled) {
+  background: var(--bg-elevated);
+  border-color: rgba(63, 113, 174, 0.5);
+}
+
+.secondaryButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.secondaryButton i {
+  font-size: 16px;
+}
+
+/* Selected file state */
+.selectedFileContent {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1;
+  min-width: 0;
+}
+
+.selectedFileIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 9px;
+  background: rgba(63, 113, 174, 0.12);
+  color: var(--list-active-accent);
+  flex-shrink: 0;
+}
+
+.selectedFileIcon i {
+  font-size: 20px;
+}
+
+.selectedFileContent .cardText {
+  min-width: 0;
+}
+
+.selectedFileLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.selectedFileName {
+  display: block;
+  max-width: 400px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.changeFileButton {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  margin-left: 4px;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.changeFileButton:hover:not(:disabled) {
+  color: var(--list-active-accent);
+  background: rgba(63, 113, 174, 0.08);
+}
+
+.changeFileButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.changeFileButton i {
+  font-size: 14px;
+}
+
 /* Responsive */
 @media (max-width: 768px) {
   .card {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
     gap: 16px;
     padding: 20px;
   }
@@ -208,9 +326,22 @@
     width: 100%;
   }
 
+  .secondaryButton,
   .actionButton {
     width: 100%;
     justify-content: center;
+  }
+
+  .selectedFileContent {
+    width: 100%;
+  }
+
+  .selectedFileName {
+    max-width: 100%;
+  }
+
+  .changeFileButton {
+    margin-left: auto;
   }
 
   .privacyCard {

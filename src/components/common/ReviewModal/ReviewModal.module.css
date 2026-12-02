@@ -342,3 +342,25 @@
 		grid-template-columns: 1fr;
 	}
 }
+
+.watchedDateDisplay {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	font-size: 0.875rem;
+	color: var(--modal-text);
+}
+
+.editDateLink {
+	background: none;
+	border: none;
+	color: var(--list-active-accent);
+	font-size: 0.8125rem;
+	font-weight: 500;
+	cursor: pointer;
+	padding: 0;
+}
+
+.editDateLink:hover {
+	text-decoration: underline;
+}

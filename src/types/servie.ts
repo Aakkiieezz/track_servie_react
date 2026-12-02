@@ -17,14 +17,14 @@ export interface Servie {
     // UserServieData fields
     episodesWatched?: number;
     completed: boolean;
+    watchedAt: string | null;
     liked: boolean;
     rated?: number | null;
     review?: string | null;
 }
 
 export interface ReviewData {
-    watchedDate?: string;
-    watchedBefore?: boolean;
+    watchedAt: string | null;    // null when unwatched, or watched with an unknown date
     liked: boolean;
     rating: number | null;
     review: string | null;

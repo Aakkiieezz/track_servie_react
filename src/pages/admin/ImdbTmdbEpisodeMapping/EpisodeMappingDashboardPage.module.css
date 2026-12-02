@@ -1,0 +1,175 @@
+.page {
+    padding: 24px;
+    color: var(--text-primary, #202124);
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.header h1 {
+    margin: 0 0 8px;
+}
+
+.header p {
+    margin: 0;
+    color: var(--text-secondary, #666);
+}
+
+.kpis {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(120px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.kpi {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: 10px;
+    background: var(--surface, #fff);
+}
+
+.kpi span {
+    color: var(--text-secondary, #666);
+    font-size: 13px;
+}
+
+.kpi strong {
+    font-size: 25px;
+}
+
+.toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.search {
+    flex: 1;
+    min-width: 220px;
+    padding: 10px 12px;
+}
+
+.tableWrap {
+    overflow-x: auto;
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: 10px;
+}
+
+.table {
+    width: 100%;
+    border-collapse: collapse;
+    white-space: nowrap;
+}
+
+.table th,
+.table td {
+    padding: 12px;
+    border-bottom: 1px solid var(--border-color, #e5e5e5);
+    text-align: left;
+    vertical-align: middle;
+}
+
+.table th {
+    background: var(--surface-secondary, #f7f7f7);
+}
+
+.subtext {
+    display: block;
+    margin-top: 4px;
+    color: var(--text-secondary, #666);
+    font-size: 12px;
+}
+
+.actions {
+    display: flex;
+    gap: 8px;
+}
+
+.actions button,
+.toolbar button,
+.pagination button {
+    padding: 8px 10px;
+    cursor: pointer;
+}
+
+.sortButton {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.status {
+    display: inline-block;
+    padding: 4px 7px;
+    border-radius: 5px;
+    background: var(--surface-secondary, #eee);
+    font-size: 12px;
+    text-transform: capitalize;
+}
+
+.status[data-status="COMPLETED"] {
+    color: #176b37;
+    background: #e5f5e9;
+}
+
+.status[data-status="FAILED"] {
+    color: #a12622;
+    background: #fde8e7;
+}
+
+.status[data-status="RUNNING"] {
+    color: #805b00;
+    background: #fff4cc;
+}
+
+.error {
+    margin-bottom: 16px;
+    padding: 12px;
+    border: 1px solid #d93025;
+    border-radius: 8px;
+    color: #a12622;
+}
+
+.pagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.pagination div {
+    display: flex;
+    gap: 8px;
+}
+
+@media (max-width: 1100px) {
+    .kpis {
+        grid-template-columns: repeat(3, minmax(120px, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .page {
+        padding: 12px;
+    }
+
+    .kpis {
+        grid-template-columns: repeat(2, minmax(100px, 1fr));
+    }
+}

@@ -23,6 +23,7 @@ interface Review {
     seasonNo: number | null;
     title: string;
     tmdbId: number;
+    watchedAt: string | null;
 }
 
 interface ReviewsResponse {
@@ -114,8 +115,8 @@ const ReviewsTab = ({ userId, isOwnProfile }: ReviewsTabProps) => {
                 review: interaction?.review ?? review.review ?? null,
                 rating: interaction?.rated ?? review.rated ?? null,
                 liked: interaction?.liked ?? review.liked ?? false,
-                // watchedDate / watchedBefore / tags aren't in the store yet, so the modal
-                // uses its defaults (today / false / none). Add them here once they are.
+                watchedAt: interaction?.watchedAt ?? review.watchedAt ?? null
+                // tags aren't in the store yet, so the modal
             },
         });
     };
@@ -690,6 +691,8 @@ const ReviewsTab = ({ userId, isOwnProfile }: ReviewsTabProps) => {
                         title={editing.review.title}
                         posterPath={getPosterUrl(editing.review.posterPath) ?? "/defaultPoster.png"}
                         initialData={editing.initialData}
+                        isWatched={false}
+                        watchedAt={null}
                     />,
                     document.body
                 )}

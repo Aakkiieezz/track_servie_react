@@ -310,7 +310,9 @@ const OptionsModal: React.FC<OptionsModalProps> = ({
                     rating: rating,
                     review: servie?.review
                 }}
+                watchedAt= {servie?.watchedAt}
                 onSave={onSaveReview}
+                isWatched={false}
             />
         </>,
         document.body

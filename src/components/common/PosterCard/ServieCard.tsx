@@ -25,6 +25,7 @@ const ServieCard: React.FC<ServieCardProps> = ({
     const { update } = userInteractionStore();
 
     const [watched, setWatched] = useState(servie.completed);
+    const [watchedAt, ] = useState(servie.watchedAt ?? null);
     const [liked, setLiked] = useState(servie.liked);
     const [showOptions, setShowOptions] = useState(false);
     const [rating, setRating] = useState(servie.rated ?? null);
@@ -160,6 +161,7 @@ const ServieCard: React.FC<ServieCardProps> = ({
                     servie={{
                         ...servie,
                         completed: watched,
+                        watchedAt: watchedAt,
                         episodesWatched,
                         liked,
                         rated: rating,
