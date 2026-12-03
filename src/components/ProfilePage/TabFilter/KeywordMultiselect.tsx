@@ -6,6 +6,7 @@ import styles from "./KeywordMultiselect.module.css";
 interface Props {
 	selectedKeywords: Keyword[];
 	rejectedKeywords: Keyword[];
+	// popularKeywords: Keyword[];
 	onSelectedKeywordsChange: (keywords: Keyword[]) => void;
 	onRejectedKeywordsChange: (keywords: Keyword[]) => void;
 }
@@ -14,9 +15,20 @@ const MIN_SEARCH_LENGTH = 3;
 const DEBOUNCE_DELAY = 300;
 const MAX_RESULTS = 20;
 
+const POPULAR_KEYWORDS: Keyword[] = [
+    { id: 210024, name: "anime" },
+    { id: 9715, name: "superhero" },
+    { id: 6075, name: "sports" },
+    { id: 4379, name: "time travel" },
+    { id: 9951, name: "alien" },
+    { id: 9882, name: "space" },
+    { id: 180547, name: "marvel cinematic universe (mcu)" },
+];
+
 const KeywordMultiselect: React.FC<Props> = ({
 	selectedKeywords,
 	rejectedKeywords,
+	// popularKeywords,
 	onSelectedKeywordsChange,
 	onRejectedKeywordsChange,
 }) => {
@@ -111,6 +123,10 @@ const KeywordMultiselect: React.FC<Props> = ({
 		setQuery(event.target.value);
 		setIsOpen(true);
 	};
+
+	const filteredPopularKeywords = POPULAR_KEYWORDS.filter(
+		keyword => !isSelected(keyword.id) && !isRejected(keyword.id)
+	);
 
 	const showResults = isOpen && query.trim().length >= MIN_SEARCH_LENGTH;
 
@@ -214,7 +230,6 @@ const KeywordMultiselect: React.FC<Props> = ({
 									</div>
 								))}
 							</div>
-
 						</div>
 					)}
 
@@ -251,7 +266,7 @@ const KeywordMultiselect: React.FC<Props> = ({
 
 											<button
 												type="button"
-												className={`${styles.actionButton} ${styles.excludeButton} ${isRejected(keyword.id) ? styles.activeExclude : "" }`}
+												className={`${styles.actionButton} ${styles.excludeButton} ${isRejected(keyword.id) ? styles.activeExclude : ""}`}
 												onClick={() => handleExclude(keyword)}
 												title="Exclude keyword"
 											>
@@ -261,6 +276,46 @@ const KeywordMultiselect: React.FC<Props> = ({
 									</div>
 								))
 							)}
+
+						</div>
+					)}
+
+					{/* Most Popular Keywords */}
+					{query.trim().length === 0 && filteredPopularKeywords.length > 0 && (
+						<div className={styles.popularSection}>
+
+							<div className={styles.popularLabel}>
+								<i className="bi bi-fire"></i>
+								Most Popular
+							</div>
+
+							<div className={styles.popularChips}>
+								{filteredPopularKeywords.map(keyword => (
+									<div key={keyword.id} className={styles.popularChip}>
+										<span>{keyword.name}</span>
+
+										<div className={styles.actions}>
+											<button
+												type="button"
+												className={`${styles.actionButton} ${styles.includeButton}`}
+												onClick={() => handleInclude(keyword)}
+												title="Include keyword"
+											>
+												<i className="bi bi-check"></i>
+											</button>
+
+											<button
+												type="button"
+												className={`${styles.actionButton} ${styles.excludeButton}`}
+												onClick={() => handleExclude(keyword)}
+												title="Exclude keyword"
+											>
+												<i className="bi bi-x"></i>
+											</button>
+										</div>
+									</div>
+								))}
+							</div>
 
 						</div>
 					)}
